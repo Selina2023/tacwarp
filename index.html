@@ -9,15 +9,15 @@
   <link rel="canonical" href="https://selina2023.github.io/tacwarp/">
   <meta property="og:title" content="TacWarp — Learning tactile representations for dexterous manipulation">
   <meta property="og:description" content="See how a robot learns from the motion of fingertip markers and uses the same tactile features in simulation and on a real hand.">
-  <meta property="og:image" content="https://selina2023.github.io/tacwarp/media/film.webp">
+  <meta property="og:image" content="https://selina2023.github.io/tacwarp/media/grasp.webp">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://selina2023.github.io/tacwarp/">
   <link rel="preload" href="media/reference.webp" as="image">
   <link rel="preload" href="media/contact.webp" as="image">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css?v=release25">
+  <link rel="stylesheet" href="style.css?v=nav28">
   <script defer src="media/motion.js"></script>
-  <script defer src="site.js?v=release25"></script>
+  <script defer src="site.js?v=nav28"></script>
 </head>
 <body>
 <a class="skip" href="#method">Skip to interactive method</a>
@@ -29,7 +29,6 @@
       <p class="subtitle">Learning Vision-Based Tactile Representations for Dexterous Manipulation Across Simulation and Reality</p>
       <p class="hero-summary">TacWarp learns tactile features from the motion of fingertip markers. We predict those features from contact geometry so a policy trained in simulation can use real touch.</p>
       <nav aria-label="Project resources">
-        <a href="media/film.mp4" class="watch paper-link" id="watch-overview"><span aria-hidden="true"></span>Watch overview</a>
         <a href="#method">Method ↓</a>
         <a href="#experiments">Results ↓</a>
       </nav>
@@ -37,12 +36,6 @@
   </div>
 </header>
 <main class="wrap">
-  <dialog id="overview" aria-label="TacWarp film">
-    <button id="dismiss" aria-label="Close overview">Close ×</button>
-    <video id="overview-film" controls muted playsinline preload="none" poster="media/film.webp" src="media/film.mp4" aria-label="24-second film about TacWarp"></video>
-  </dialog>
-
-
   <section id="intuition" class="intuition">
     <div>
       <h2>What does touch look like?</h2>

@@ -10,9 +10,8 @@ function syncOptics() {
 }
 recording.addEventListener('play',syncOptics);
 recording.addEventListener('pause',syncOptics);
-const overview = $('#overview');
 function updateRecording(){
-  if(opticsVisible && playOptics && !document.hidden && !overview.open) recording.play().catch(syncOptics);
+  if(opticsVisible && playOptics && !document.hidden) recording.play().catch(syncOptics);
   else recording.pause();
 }
 motion.onclick=()=>{
@@ -24,24 +23,6 @@ new IntersectionObserver(([entry])=>{
   updateRecording();
 }).observe(recording);
 document.addEventListener('visibilitychange',updateRecording);
-overview.addEventListener('toggle',updateRecording);
-overview.addEventListener('close',updateRecording);
-const film = $('#overview-film');
-$('#watch-overview').onclick = event => {
-  event.preventDefault();
-  overview.showModal();
-
-  film.play().catch(() => {});
-};
-$('#dismiss').onclick = () => overview.close();
-overview.onclose = () => {
-  film.pause();
-
-  schedule();
-};
-overview.addEventListener('click', event => {
-  if (event.target === overview) overview.close();
-});
 
 let errors = true;
 $('#compare').onclick = () => {
@@ -167,7 +148,7 @@ function story(id,starts,duration,draw,ending=null) {
     run.dataset.state=run.textContent.toLowerCase();
     run.title=run.textContent;
     root.querySelector('.restart').title='Restart';
-    const active=running && visible && !document.hidden && !overview.open;
+    const active=running && visible && !document.hidden;
     if(tail){
       if(!active || time<tailStart) tail.pause();
       else if(tail.paused) playTail();
@@ -209,8 +190,6 @@ function story(id,starts,duration,draw,ending=null) {
     sync();
   },{threshold:[0,threshold]}).observe(watch);
   document.addEventListener('visibilitychange',sync);
-  overview.addEventListener('toggle',sync);
-  overview.addEventListener('close',sync);
 
   paint();sync();
 }
@@ -226,7 +205,7 @@ function showPracticeState(){
 }
 function syncPractice(){
   for(const clip of [practice,realPractice]){
-    if(practiceInView && wantsPractice && !document.hidden && !overview.open) clip.play().catch(showPracticeState);
+    if(practiceInView && wantsPractice && !document.hidden) clip.play().catch(showPracticeState);
     else clip.pause();
   }
 }
@@ -238,8 +217,6 @@ new IntersectionObserver(([entry])=>{
   syncPractice();
 },{threshold:0}).observe($("#twins"));
 document.addEventListener('visibilitychange',syncPractice);
-overview.addEventListener('toggle',syncPractice);
-overview.addEventListener('close',syncPractice);
 
 const replayDetail=$('#pose-detail');
 replayDetail.addEventListener('toggle',()=>{
@@ -623,7 +600,7 @@ function schedule() {
   previous=null;
   play.setAttribute('aria-label',playing?'Pause lookup':progress===1?'Replay lookup':'Play lookup');
   play.classList.toggle('paused',!playing);
-  if (images && playing && inView && !document.hidden && !overview.open) request=requestAnimationFrame(tick);
+  if (images && playing && inView && !document.hidden) request=requestAnimationFrame(tick);
 }
 function seek(value) {
   playing=false;
@@ -706,7 +683,6 @@ new IntersectionObserver(([entry])=>{
   schedule();
 },{threshold:[0,.5]}).observe($('.views'));
 document.addEventListener('visibilitychange',schedule);
-overview.addEventListener('toggle',schedule);
 const markerFrames=readImage('media/marker-press.webp').catch(()=>null);
 Promise.all(['reference','contact'].map(k=>readImage('media/'+k+'.webp'))).then(([ref,contact])=>{
   const {result,pixels}=reconstruct(contact);
@@ -725,8 +701,6 @@ Promise.all(['reference','contact'].map(k=>readImage('media/'+k+'.webp'))).then(
   $('#caption').textContent='The image pair could not load. Reload this page to retry.';
   play.disabled=true;
 });
-
-if (location.hash==='#overview') overview.showModal();
 
 const scoreButtons = document.querySelectorAll('#estimation .score-tools button');
 for(const button of scoreButtons){
