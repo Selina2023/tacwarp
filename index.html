@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TacWarp — Learning tactile representations for dexterous manipulation</title>
+  <meta name="description" content="Learn tactile features from how a fingertip deforms. Explore a press, follow a marker, and see how the same representation supports manipulation on hardware and in simulation.">
+  <meta name="theme-color" content="#fffdf5">
+  <link rel="canonical" href="https://selina2023.github.io/tacwarp/">
+  <meta property="og:title" content="TacWarp — Learning tactile representations for dexterous manipulation">
+  <meta property="og:description" content="See how a robot learns from the motion of fingertip markers and uses the same tactile features in simulation and on a real hand.">
+  <meta property="og:image" content="https://selina2023.github.io/tacwarp/media/film.webp">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://selina2023.github.io/tacwarp/">
+  <link rel="preload" href="media/reference.webp" as="image">
+  <link rel="preload" href="media/contact.webp" as="image">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css?v=release25">
+  <script defer src="media/motion.js"></script>
+  <script defer src="site.js?v=release25"></script>
+</head>
+<body>
+<a class="skip" href="#method">Skip to interactive method</a>
+<header class="hero" id="top">
+  <div class="hero-shell">
+    <img class="hand-art" width="1024" height="1024" src="media/grasp.webp" fetchpriority="high" alt="Illustration of a robot holding a vermilion ball between two marker-covered fingertips">
+    <div class="hero-text">
+      <h1 aria-label="TacWarp">Tac<span>Warp</span></h1>
+      <p class="subtitle">Learning Vision-Based Tactile Representations for Dexterous Manipulation Across Simulation and Reality</p>
+      <p class="hero-summary">TacWarp learns tactile features from the motion of fingertip markers. We predict those features from contact geometry so a policy trained in simulation can use real touch.</p>
+      <nav aria-label="Project resources">
+        <a href="media/film.mp4" class="watch paper-link" id="watch-overview"><span aria-hidden="true"></span>Watch overview</a>
+        <a href="#method">Method ↓</a>
+        <a href="#experiments">Results ↓</a>
+      </nav>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <dialog id="overview" aria-label="TacWarp film">
+    <button id="dismiss" aria-label="Close overview">Close ×</button>
+    <video id="overview-film" controls muted playsinline preload="none" poster="media/film.webp" src="media/film.mp4" aria-label="24-second film about TacWarp"></video>
+  </dialog>
+
+
+  <section id="intuition" class="intuition">
+    <div>
+      <h2>What does touch look like?</h2>
+      <p>A vision-based tactile sensor turns touch into images. Inside the Sharpa fingertip, a tiny camera watches markers move as the soft skin deforms.</p>
+      <p>The camera picks up even subtle movements. But a single image mixes the fingertip’s own shape with the imprint of the object.</p>
+    </div>
+    <figure class="recording">
+      <video id="recording" muted loop playsinline preload="metadata" poster="media/optics-still.webp?v=press12" width="1132" height="384" aria-label="A schematic follows a single press and release beside a slow-motion close-up from the Sharpa fingertip camera during the gear task.">
+        <source media="(max-width: 620px)" src="media/optics-small.mp4?v=press12" type="video/mp4">
+        <source src="media/optics.mp4?v=press12" type="video/mp4">
+        <source src="media/optics.webm?v=press12" type="video/webm">
+      </video>
+      <figcaption><span>Sensor cross section</span><span>Sharpa camera close-up</span><button id="motion" type="button" aria-label="Play recording">Play</button></figcaption>
+    </figure>
+  </section>
+
+  <section id="changes" class="intuition">
+    <div class="change-copy">
+      <h2>What should tactile features capture?</h2>
+      <p>The key is <strong>how the skin deforms</strong>. To see what changed, we compare a low-force reference image <i>I</i><sub>ref</sub> with an image taken during contact <i>I</i><sub>t</sub>.</p>
+      <p>TacWarp predicts how far each reference pixel moves and in which direction. These displacements form a flow field <i>F</i>.</p>
+    </div>
+    <figure id="change" class="story" data-label="marker motion">
+      <figcaption><span>Reference</span><span>Before contact</span></figcaption>
+      <div class="marker-stage">
+        <canvas width="1488" height="540" role="img" aria-label="A marker on the resting fingertip shifts down and left during contact. Its displacement becomes one of many arrows on the reference grid. The colors on the right show the same flow at every pixel."></canvas>
+        <video class="flow-tail" poster="media/flow-recordings.webp" muted playsinline loop preload="metadata" width="992" height="360" aria-label="Sharpa fingertip recordings beside their predicted flow fields">
+          <source src="media/flow-recordings.mp4" type="video/mp4">
+          <source src="media/flow-recordings.webm" type="video/webm">
+        </video>
+      </div>
+      <p class="motion-caption" aria-live="polite">Both views start at rest. Watch the blue marker on the right.</p>
+      <div class="story-controls"><button type="button" class="run">Pause</button><input type="range" min="0" max="1000" value="0" aria-label="Marker motion progress"><button type="button" class="restart" aria-label="Restart marker motion">Restart</button></div>
+    </figure>
+  </section>
+
+  <section id="method" class="pipeline">
+    <h2>Learning from contact-induced changes across frames</h2>
+    <p class="section-intro">We use the predicted flow to reconstruct the reference from the contact image. The reconstruction error teaches the encoder to match points across frames without motion labels.</p>
+    <div class="walkthrough story" id="training" data-label="pretraining">
+      <figure>
+        <svg id="model" viewBox="0 74 1200 686" role="img" aria-label="A reference and contact pair feed the encoder. The flow head predicts offsets for reconstructing the reference. The reconstruction loss updates both modules.">
+          <defs><image id="train" href="media/train-2.webp" x="0" y="74" width="1200" height="686"/></defs>
+          <use href="#train" opacity=".065"/>
+<clipPath id="region0"><rect x="0" y="75" width="245" height="685"/></clipPath><use href="#train" clip-path="url(#region0)" data-in="0"/>
+<clipPath id="region1"><rect x="245" y="140" width="279" height="176"/><rect x="245" y="306" width="50" height="282"/></clipPath><use href="#train" clip-path="url(#region1)" data-in="1.35"/>
+<clipPath id="region2"><rect x="524" y="82" width="104" height="210"/></clipPath><use href="#train" clip-path="url(#region2)" data-in="3.45"/>
+<clipPath id="region3"><rect x="628" y="135" width="312" height="182"/></clipPath><use href="#train" clip-path="url(#region3)" data-in="4.65"/>
+<clipPath id="region4"><rect x="940" y="75" width="250" height="245"/></clipPath><use href="#train" clip-path="url(#region4)" data-in="5.8"/>
+<clipPath id="region5"><rect x="935" y="320" width="259" height="181"/></clipPath><use href="#train" clip-path="url(#region5)" data-in="8.6"/>
+<clipPath id="region6"><rect x="939" y="501" width="256" height="191"/></clipPath>
+<clipPath id="reveal-reconstruction"><circle id="recovered-area" cx="1056" cy="629" r="0"/></clipPath>
+<g clip-path="url(#region6)"><use href="#train" clip-path="url(#reveal-reconstruction)" data-in="10.6"/></g>
+<clipPath id="region6-caption"><rect x="939" y="692" width="256" height="65"/></clipPath><use href="#train" clip-path="url(#region6-caption)" data-in="10.35"/>
+<clipPath id="region7"><rect x="245" y="589" width="693" height="52"/><rect x="553" y="552" width="87" height="40"/></clipPath><use href="#train" clip-path="url(#region7)" data-in="16.7"/>
+<clipPath id="region8"><rect x="400" y="317" width="442" height="234"/></clipPath><use href="#train" clip-path="url(#region8)" data-in="18.85"/>
+          <g class="pre-labels">
+            <rect x="0" y="74" width="241" height="65"/><text x="125" y="124">Contact <tspan class="math">I</tspan><tspan dy="7" font-size="70%">t</tspan></text>
+            <rect x="0" y="690" width="247" height="68"/><text x="125" y="733">Reference <tspan class="math">I</tspan><tspan dy="7" font-size="70%">ref</tspan></text>
+            <rect x="895" y="691" width="305" height="69"/><text x="1052" y="733" data-in="10.35">Reconstruction <tspan class="math">Î</tspan><tspan dy="7" font-size="70%">ref</tspan></text>
+          </g>
+        </svg>
+        <div class="story-controls"><button type="button" class="run" aria-label="Pause pretraining">Pause</button><input type="range" min="0" max="1000" value="0" aria-label="Pretraining progress"><button type="button" class="restart" aria-label="Restart pretraining">Restart</button></div>
+      </figure>
+      <div class="stages" role="group" aria-label="Animation stages">
+        <button type="button" aria-pressed="true" aria-controls="training-caption-0">Predict motion</button>
+        <button type="button" aria-pressed="false" aria-controls="training-caption-1">Reconstruct the reference</button>
+        <button type="button" aria-pressed="false" aria-controls="training-caption-2">Learn from the error</button>
+      </div>
+      <div class="stage-copy">
+        <p id="training-caption-0" aria-hidden="false">The encoder reads both images. Its feature grid <i>Z</i><sub>t</sub> lets the flow head predict where each reference pixel <i>p</i> moves during contact.</p>
+        <p id="training-caption-1" aria-hidden="true">For each <i>p</i>, sample the contact image at <i>q</i> = <i>p</i> + <i>F</i>(<i>p</i>). Use that color at <i>p</i> in the reconstructed reference. <a class="lookup-link" href="#lookup">Follow one pixel ↓</a></p>
+        <p id="training-caption-2" aria-hidden="true">We compare the reconstruction with the reference pixel by pixel. The error updates both the encoder and the flow head.</p>
+      </div>
+    </div>
+    <p class="retained">After pretraining, we discard the flow head. The encoder’s feature grid <i>Z</i><sub>t</sub> is the tactile representation we give the policy.</p>
+    <details class="technical"><summary>Architecture and loss</summary>
+      <p>RAFT-Small refines the flow over 12 updates. Training averages absolute RGB errors over valid samples, weighting later updates more heavily. Edge-aware smoothness regularizes the final field. Each location on the 30 × 40 grid holds a 96-dimensional feature vector.</p>
+    </details>
+
+  </section>
+  <section class="lookup" id="lookup">
+    <div class="lookup-head">
+      <h2>Reconstructing the reference, pixel by pixel</h2>
+      <p>Choose a pixel <i>p</i> in the reference. The predicted flow points to its match <i>q</i> in the contact image. We use the brightness at <i>q</i> to reconstruct <i>p</i>.</p>
+    </div>
+    <div class="warp-demo">
+      <div class="views">
+        <figure><figcaption><b id="left-name">Reference <i>I</i><sub>ref</sub></b></figcaption><canvas id="reference" width="720" height="540" tabindex="0" aria-label="Choose a reference point by clicking, dragging or using the arrow keys."></canvas></figure>
+        <figure><figcaption><b>Contact image <i>I</i><sub>t</sub></b></figcaption><canvas id="contact" width="720" height="540" aria-label="Contact image at the sampling point q"></canvas></figure>
+        <div id="sample-dot" hidden aria-hidden="true"></div>
+      </div>
+      <div class="controls">
+        <button id="play" aria-label="Play lookup"></button>
+        <input type="range" id="amount" min="0" max="1000" value="0" aria-label="Lookup progress">
+        <button id="original" disabled>Original</button>
+        <button id="zoom">Full view</button>
+        <button id="arrows">Show flow</button>
+      </div>
+      <div class="lookup-notes">
+        <div id="steps" aria-label="Lookup stages">
+          <button data-time="0.24" aria-pressed="true">Locate</button>
+          <button data-time="0.435" aria-pressed="false">Sample</button>
+          <button data-time="0.57" aria-pressed="false">Copy</button>
+          <button data-time="1" aria-pressed="false">Reconstruct</button>
+        </div>
+        <p id="caption" aria-live="polite"></p>
+      </div>
+      <p class="source-note">Drag <i>p</i> to try another point. This demonstration uses estimated correspondences on the paper’s images.</p>
+    </div>
+  </section>
+  <section id="reconstruction-result">
+    <div class="result">
+      <div>
+        <h3>Reconstruction on a real press</h3>
+        <p>For this press, TacWarp’s predicted flow reduces the mean absolute pixel error from <b>26.8 to 5.6</b> on a 0–255 scale. The error maps share a color scale.</p>
+      </div>
+      <figure class="real-comparison">
+        <div class="comparison-pair">
+          <img src="media/error-contact.webp" id="before-img" alt="Absolute pixel error before warping">
+          <img src="media/error-warped.webp" id="after-img" alt="Absolute pixel error after warping">
+        </div>
+        <figcaption><span>Before warp · 26.8</span><span>After warp · 5.6</span></figcaption>
+        <div class="comparison-key"><span id="key"><i></i> Absolute error · darker is larger</span><button id="compare" type="button">View images</button></div>
+      </figure>
+    </div>
+  </section>
+  <section id="transfer" class="section">
+    <h2>How can a policy trained in simulation use real touch?</h2>
+    <p>Simulation lets many hands practice in parallel. The simulator knows where an object touches the hand, but reproducing what each fingertip camera sees at every step is costly.</p>
+    <figure id="twins">
+      <div class="training-scenes">
+        <div class="sim-examples"><video id="practice" poster="media/rotation-practice.webp" src="media/rotation-practice.mp4" width="1380" height="460" muted loop playsinline preload="metadata" aria-label="Three simulated hands rotate a cube, a sphere and a cylinder."></video></div>
+        <svg class="transfer-arrow" viewBox="0 0 86 32" aria-hidden="true"><path d="M3 16H80M65 2L80 16L65 30" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+        <video id="practice-real" src="media/real-rotation.mp4" poster="media/real-rotation.webp" width="460" height="460" muted playsinline loop preload="metadata" aria-label="The physical hand turns a wooden cylinder."></video>
+        <span>Train in simulation</span><span>Deploy on the real hand</span>
+      </div>
+      <button type="button" aria-label="Play rotation examples">Play</button>
+    </figure>
+    <p class="goal"><strong>TacWarp bridges simulation and reality through a shared tactile feature space.</strong> For the same contact, simulated geometry and real fingertip images should give the policy matching features.</p>
+  </section>
+  <section class="pipeline" id="alignment">
+    <h2>Predicting tactile features from contact geometry</h2>
+    <p class="section-intro">We replay each recorded press at the same pose in simulation. These paired examples teach a predictor, Φ, to map simulated contact geometry to real tactile features.</p>
+    <div class="walkthrough story transfer-story" id="bridge" data-label="predictor training">
+      <figure>
+        <svg id="sim-model" viewBox="0 0 1210 512" role="img" aria-label="The real press provides an image pair and the measured pose. The frozen encoder produces a target. Replaying the pose supplies a penetration map to Φ. Feature error updates only Φ.">
+          <defs>
+            <marker id="blue-tip" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto"><path fill="#286494" d="M0 0L6 3L0 6Z"/></marker>
+            <marker id="gold-tip" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto"><path fill="#ac6817" d="M0 0L6 3L0 6Z"/></marker>
+            <marker id="red-tip" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto"><path fill="#c64220" d="M0 0L6 3L0 6Z"/></marker>
+            <marker id="green-tip" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto"><path fill="#146b60" d="M0 0L6 3L0 6Z"/></marker>
+            <g id="channels">
+              <rect width="54" height="132" x="-27" y="-66" rx="5" fill="white" stroke="currentColor" stroke-width="3"/>
+              <path fill="currentColor" d="M-20 -59h40v21h-40z"/>
+              <path fill="currentColor" opacity=".81" d="M-20 -35h40v21h-40z"/>
+              <path fill="currentColor" opacity=".63" d="M-20 -11h40v21h-40z"/>
+              <path fill="currentColor" opacity=".43" d="M-20 13h40v21h-40z"/>
+              <path fill="currentColor" opacity=".23" d="M-20 37h40v21h-40z"/>
+            </g>
+            <g id="tactile-pair">
+              <image href="media/reference.webp" x="-61" y="-67" width="152" height="114"/>
+              <rect x="-92" y="-49" width="158" height="120" fill="white"/>
+              <image href="media/round-image.webp" x="-89" y="-46" width="152" height="114"/>
+            </g>
+            <g id="ice">
+              <circle r="23" stroke="currentColor" stroke-width="3" fill="white"/>
+              <g stroke="currentColor" stroke-width="2.7" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path id="crystal" d="M0 -16V16M-4 -12L0 -8L4 -12M-4 12L0 8L4 12"/>
+                <use href="#crystal" transform="rotate(60)"/><use href="#crystal" transform="rotate(-60)"/>
+              </g>
+            </g>
+            <g id="encode-path">
+              <path d="M-95 -70L95 -48V48L-95 70Z" stroke="currentColor" stroke-width="3" fill="#dfedfb"/>
+              <text y="10" font-weight="650">Encoder <tspan class="math">E</tspan><tspan dy="7" font-size="70%">θ</tspan></text>
+              <use href="#ice" x="-88" y="-62"/>
+            </g>
+            <g id="phi-path">
+              <path d="M-95 -70L95 -48V48L-95 70Z" stroke="currentColor" stroke-width="3" fill="#fbedce"/>
+              <text y="10" font-weight="650">Predictor Φ</text>
+            </g>
+          </defs>
+          <!-- Keep both presses, the camera pair and the encoder fixed as the overview unfolds. -->
+          <g class="real-lane">
+            <text x="111" y="36" class="block-label">Recorded press</text>
+            <image href="media/rig.webp" x="19" y="57" width="184" height="156"/>
+            <g data-in=".6">
+              <path class="edge" d="M215 132H267"/>
+              <image href="media/twinsignal.webp" x="281" y="79" width="298" height="107"/>
+              <text x="352" y="36" class="block-label">Reference <tspan class="math">I</tspan><tspan dy="7" font-size="70%">ref</tspan></text>
+              <text x="509" y="36" class="block-label">Contact <tspan class="math">I</tspan><tspan dy="7" font-size="70%">t</tspan></text>
+            </g>
+            <g data-in="1.55">
+              <path class="edge" d="M590 132H653"/>
+              <use href="#encode-path" x="767" y="132"/>
+            </g>
+            <g data-in="2.15"><path id="target-link" class="edge" d="M874 132L975 211"/></g>
+            <use href="#channels" transform="translate(1082 132) scale(.86)" data-in="8.85"/>
+            <g id="target-grid" data-in="2.45" data-out="9.65">
+              <image href="media/plane-e59.jpg" x="-69" y="-84" width="180" height="135"/>
+              <image href="media/plane-e61.jpg" x="-90" y="-68" width="180" height="135"/>
+              <image href="media/plane-e63.jpg" x="-111" y="-52" width="180" height="135"/>
+              <path d="M-69 -68V-84H111V51H90M-90 -52V-68H90V67H69M-111 -52H69V83H-111Z" fill="none" stroke="#5e7788" stroke-width="2"/>
+            </g>
+            <g data-in="2.45" data-out="8.7">
+              <text x="1082" y="363" class="block-label">Real feature target</text>
+              <text x="1082" y="398" class="minor">96 channels</text>
+            </g>
+            <text x="1082" y="36" class="block-label" data-in="8.55">Target <tspan class="math">Z</tspan><tspan dy="7" font-size="70%">t</tspan><tspan dx="-5" dy="-19" font-size="64%">real</tspan></text>
+          </g>
+          <g class="sim-lane">
+            <text x="111" y="301" class="block-label">Simulated twin</text>
+            <image class="mesh" href="media/twin.webp" x="16" y="317" width="190" height="165"/>
+            <path class="edge" d="M215 397H267" data-in=".6"/>
+            <g data-in=".6" data-out="14.85">
+              <text x="430" y="301" class="block-label">Contact geometry</text>
+              <image href="media/surfaces.webp" x="310" y="309" width="240" height="180"/>
+            </g>
+            <g data-in="2.4"><path class="edge" d="M590 397H653"/></g>
+            <g data-in="2.75" data-out="15.5">
+              <rect x="672" y="347" width="190" height="100" rx="7" stroke="currentColor" fill="none" stroke-width="3" stroke-dasharray="8 7"/>
+              <text x="767" y="416" font-size="58">?</text>
+            </g>
+            <path data-in="3.25" data-out="8.85" class="edge pose-link" d="M874 397L962 300"/>
+            <g data-in=".35">
+              <path class="edge pose-link" d="M111 220V267"/>
+              <text x="131" y="251" text-anchor="start" class="minor">Replay</text>
+            </g>
+            <g data-in="14.35">
+              <text x="430" y="301" class="block-label">Penetration map <tspan class="math">D</tspan><tspan dy="7" font-size="70%">t</tspan></text>
+              <image href="media/round-geometry.webp" x="322" y="316" width="216" height="162"/>
+            </g>
+            <use href="#phi-path" x="767" y="397" data-in="15.18"/>
+            <g data-in="16.38">
+              <path class="edge" d="M874 397H1045"/>
+              <use href="#channels" transform="translate(1082 397) scale(.86)"/>
+              <text x="1082" y="492" class="block-label">Prediction <tspan class="math">Z</tspan><tspan dy="7" font-size="70%">t</tspan><tspan dx="-5" dy="-19" font-size="64%">sim</tspan></text>
+            </g>
+          </g>
+          <g class="supervision" data-in="20.5">
+            <path class="edge" d="M1082 199V237"/><path class="edge" d="M1082 330V292"/>
+            <text x="1082" y="272" class="block-label">Feature loss</text>
+            <path d="M1000 264H767V309" class="return-path" pathLength="1"/>
+            <path d="M758 304L767 320L776 304Z" fill="#c64220" data-in="23.6"/>
+          </g>
+        </svg>
+        <div class="story-controls"><button type="button" class="run">Pause</button><input type="range" min="0" max="1000" value="0" aria-label="Predictor training progress"><button type="button" class="restart" aria-label="Restart predictor training">Restart</button></div>
+      </figure>
+      <div class="stages" role="group" aria-label="Animation stages">
+        <button type="button" aria-pressed="true" aria-controls="bridge-caption-0">Alignment goal</button>
+        <button type="button" aria-pressed="false" aria-controls="bridge-caption-1">Set the target</button>
+        <button type="button" aria-pressed="false" aria-controls="bridge-caption-2">Predict with Φ</button>
+        <button type="button" aria-pressed="false" aria-controls="bridge-caption-3">Update Φ</button>
+      </div>
+      <div class="stage-copy">
+        <p id="bridge-caption-0" aria-hidden="false">The real press gives us a feature target. Can we predict it from simulated contact geometry alone?</p>
+        <p id="bridge-caption-1" aria-hidden="true">The frozen encoder turns the two images into a grid of 96-dimensional vectors. This is the target we want Φ to predict.</p>
+        <p id="bridge-caption-2" aria-hidden="true">The penetration map <i>D</i><sub>t</sub> describes the object’s proximity to and overlap with the fingertip. Φ predicts a feature vector for each grid location.</p>
+        <p id="bridge-caption-3" aria-hidden="true">The loss compares feature values and directions at matching grid locations. Only the predictor Φ learns from this error.</p>
+      </div>
+    </div>
+    <details class="technical" id="pose-detail"><summary>How does a press become a training example?</summary>
+      <figure>
+        <div class="domain-labels"><span>Replayed press</span><span>Penetration map</span></div>
+        <video controls muted playsinline preload="none" src="media/pose-replay.mp4" poster="media/pose-replay.webp" width="1150" height="324" aria-label="A measured press replayed in simulation beside its corresponding penetration map."></video>
+        <figcaption>As the probe presses deeper, the contact patch widens. Darker orange indicates greater penetration.</figcaption>
+      </figure><p>For each recorded pose, we pair the simulated map with the real encoder’s output. Φ takes the normalized map and two coordinate channels and predicts a 30 × 40 grid of 96-dimensional vectors. The loss combines channel-variance-normalized mean squared error with 0.1 times the cosine dissimilarity. The encoder stays fixed throughout.</p></details>
+  </section>
+  <section id="policy-transfer" class="pipeline">
+    <h2>One RL policy for simulation and the real hand</h2>
+    <p class="section-intro">We use reinforcement learning (RL) to train a hand to rotate an object in simulation. On hardware, we switch the source of tactile features and keep the policy weights fixed.</p>
+    <div class="walkthrough story transfer-story" id="handoff" data-label="policy transfer">
+      <figure>
+        <div class="policy-scene">
+        <svg id="rl-model" viewBox="0 0 900 480" role="img" aria-label="During training, features from the frozen predictor and joint history feed the RL policy. A switch moves the tactile input to the real encoder at deployment. The trained policy continues to output joint target updates.">
+          <rect width="528" height="210" rx="10" class="real-wash"/>
+          <rect y="270" width="528" height="210" rx="10" class="sim-wash"/>
+          <g class="real-lane">
+            <text x="20" y="38" class="branch-title">Real hand</text><text x="233" y="32">(<tspan class="math">I</tspan><tspan dy="7" font-size="70%">ref</tspan><tspan dy="-7">, </tspan><tspan class="math">I</tspan><tspan dy="7" font-size="70%">t</tspan><tspan dy="-7">)</tspan></text><text x="479" y="38"><tspan class="math">Z</tspan><tspan dy="7" font-size="70%">t</tspan><tspan dx="-5" dy="-19" font-size="64%">real</tspan></text>
+            <use href="#tactile-pair" transform="translate(102 127) scale(.92)"/>
+            <path class="edge" d="M195 127H231"/>
+            <use href="#encode-path" x="334" y="127"/>
+            <path class="edge" d="M436 127H455"/>
+            <use href="#channels" transform="translate(488 127) scale(.85)"/>
+            <path class="feed" d="M513 127H555V174"/>
+            <circle cx="555" cy="174" r="8" class="port"/>
+          </g>
+          <g class="sim-lane">
+            <text x="20" y="310" class="branch-title">Simulation</text><text x="218" y="307"><tspan class="math">D</tspan><tspan dy="7" font-size="70%">t</tspan></text><text x="479" y="310"><tspan class="math">Z</tspan><tspan dy="7" font-size="70%">t</tspan><tspan dx="-5" dy="-19" font-size="64%">sim</tspan></text>
+            <image href="media/round-geometry.webp" x="16" y="335" width="171" height="128"/>
+            <g data-in="1" data-base=".16"><path class="edge" d="M195 398H231"/>
+            <use href="#phi-path" x="334" y="398"/><use href="#ice" x="246" y="336"/></g>
+            <g data-in="2.65" data-base=".16">
+            <path class="edge" d="M436 398H455"/>
+            <use href="#channels" transform="translate(488 398) scale(.85)"/>
+            <path class="feed" d="M513 398H555V306"/>
+            <circle cx="555" cy="306" r="8" class="port"/></g>
+          </g>
+          <text x="418" y="250" fill="#425871" data-in="2.65">Tactile features</text>
+          <g class="actor" data-in="4.35" data-base=".28">
+            <path id="lever" d="M624 240L555 306" class="feed"/>
+            <circle cx="624" cy="240" r="8" class="port"/>
+            <path class="edge" d="M634 240H673"/>
+            <rect x="684" y="178" width="210" height="124" rx="7" fill="#e5f6f1" stroke="currentColor" stroke-width="3"/>
+            <text x="789" y="231" class="block-label">RL policy</text>
+            <text x="789" y="270" class="actor-state">Training</text>
+            <g data-in="6.7">
+              <text x="789" y="103">Joint history</text>
+              <path class="edge" d="M789 120V169"/>
+            </g>
+            <use id="lock-policy" href="#ice" x="690" y="185"/>
+          </g>
+        </svg>
+        <div class="action-film">
+          <svg viewBox="0 0 60 28" aria-hidden="true"><path d="M2 14H54M42 3L54 14L42 25" fill="none" stroke="#146b60" stroke-width="4"/></svg>
+          <div class="actor-view">
+            <span>Simulation</span>
+            <video id="actor-film" width="482" height="400" muted playsinline preload="metadata" poster="media/actor.webp" data-src="media/actor.mp4" aria-label="Simulated in-hand rotation, then a separate rollout of the same policy on the real hand."></video>
+          </div>
+        </div>
+        </div>
+        <div class="story-controls"><button type="button" class="run">Pause</button><input type="range" min="0" max="1000" value="0" aria-label="Policy transfer progress"><button type="button" class="restart" aria-label="Restart policy transfer">Restart</button></div>
+      </figure>
+      <div class="stages" role="group" aria-label="Animation stages">
+        <button type="button" aria-pressed="true" aria-controls="handoff-caption-0">Predict tactile features</button>
+        <button type="button" aria-pressed="false" aria-controls="handoff-caption-1">Train the policy</button>
+        <button type="button" aria-pressed="false" aria-controls="handoff-caption-2">Deploy on hardware</button>
+      </div>
+      <div class="stage-copy">
+        <p id="handoff-caption-0" aria-hidden="false">At each simulation step, we use the frozen predictor Φ to compute tactile features from each fingertip’s penetration map <i>D</i><sub>t</sub>.</p>
+        <p id="handoff-caption-1" aria-hidden="true">The policy uses recent touch and joint states to adjust its grip. Reinforcement learning rewards turning the object while keeping it in place.</p>
+        <p id="handoff-caption-2" aria-hidden="true">On the real hand, the encoder replaces Φ. The same policy now controls the fingers using features from the five fingertip cameras.</p>
+      </div>
+    </div>
+    <details class="technical"><summary>What does the policy observe?</summary><p>A shared readout compresses each fingertip’s feature grid. The actor receives the current and two previous observations, each containing five tactile vectors, joint positions and previous joint targets. PPO trains the readout and actor together. Only the critic has access to extra simulation state during training.</p></details>
+  </section>
+
+  <section id="experiments" aria-labelledby="experiments-title">
+    <header class="results-head">
+      <h2 id="experiments-title">Experiments</h2>
+      <nav aria-label="Evaluating TacWarp’s tactile representation">
+        <a href="#estimation">Recovering force, contact location and pose from TacWarp features</a>
+        <a href="#manipulation">Testing those features on four dexterous manipulation tasks</a>
+        <a href="#efficiency">Measuring encoder size, pretraining cost and inference time</a>
+        <a href="#rotation">Transferring a policy from simulation with shared tactile features</a>
+      </nav>
+    </header>
+    <section id="estimation" class="study">
+      <div>
+        <h3>Estimating contact and object pose</h3>
+        <p>We train matching prediction heads on each encoder’s frozen features. They estimate contact force, contact location and changes in object pose.</p>
+        <p>TacWarp gives the lowest error in <strong>seven of eight comparisons</strong> across the two evaluation sets.</p>
+      </div>
+      <div class="scoreboard">
+        <div class="score-tools">
+          <div role="group" aria-label="Evaluation set">
+            <button type="button" aria-controls="validation-scores" aria-pressed="true">Validation</button>
+            <button type="button" aria-controls="external-scores" aria-pressed="false">External</button>
+          </div>
+          <span>Lower is better ↓</span>
+        </div>
+        <div aria-live="polite"><div id="validation-scores"><table><caption class="sr">Validation estimation errors</caption><thead><tr><th scope="col">Encoder</th><th scope="col">Force<small>RMSE · N</small></th><th scope="col">Location<small>mm</small></th><th scope="col">Translation<small>mm</small></th><th scope="col">Rotation<small>°</small></th></tr></thead><tbody>
+<tr><th scope="row">MAE</th><td>1.551</td><td>0.70</td><td>2.644</td><td>11.892</td></tr>
+<tr><th scope="row">DINOv2</th><td>1.941</td><td>0.90</td><td>3.127</td><td>13.557</td></tr>
+<tr><th scope="row">I-JEPA</th><td>1.636</td><td>1.39</td><td>4.118</td><td>16.332</td></tr>
+<tr><th scope="row">V-JEPA</th><td>1.641</td><td>1.46</td><td>3.196</td><td>16.941</td></tr>
+<tr><th scope="row">TacMap</th><td>1.976</td><td>0.66</td><td>3.929</td><td>13.902</td></tr>
+<tr class="ours"><th scope="row">TacWarp</th><td><b>1.543</b></td><td><b>0.63</b></td><td><b>2.058</b></td><td><b>10.205</b></td></tr>
+</tbody></table><p class="reading">TacWarp has the lowest validation error on all four measures. Translation error is 22.2% lower than the next best result.</p></div>
+<div id="external-scores" hidden><table><caption class="sr">External estimation errors</caption><thead><tr><th scope="col">Encoder</th><th scope="col">Force<small>RMSE · N</small></th><th scope="col">Location<small>mm</small></th><th scope="col">Translation<small>mm</small></th><th scope="col">Rotation<small>°</small></th></tr></thead><tbody>
+<tr><th scope="row">MAE</th><td>3.262</td><td>1.74</td><td>8.973</td><td><b>21.130</b></td></tr>
+<tr><th scope="row">DINOv2</th><td>5.294</td><td>2.42</td><td>11.047</td><td>30.110</td></tr>
+<tr><th scope="row">I-JEPA</th><td>6.916</td><td>3.02</td><td>12.057</td><td>33.055</td></tr>
+<tr><th scope="row">V-JEPA</th><td>5.060</td><td>2.95</td><td>13.524</td><td>34.751</td></tr>
+<tr><th scope="row">TacMap</th><td>4.916</td><td>2.96</td><td>8.972</td><td>22.995</td></tr>
+<tr class="ours"><th scope="row">TacWarp</th><td><b>2.510</b></td><td><b>1.63</b></td><td><b>7.533</b></td><td>23.968</td></tr>
+</tbody></table><p class="reading">The external set uses a different fingertip model and new probe shapes. TacWarp leads on force, location and translation. MAE leads on rotation.</p></div>
+</div>
+        <details><summary>How we measure error</summary><p>We report root mean squared error for the 3D force vector, 2D contact location error, mean Euclidean distance for translation and mean angular distance for rotation.</p></details>
+      </div>
+    </section>
+    <section id="manipulation" class="study">
+      <div class="study-intro">
+        <h3>Dexterous manipulation on the real hand</h3>
+        <p>We vary the tactile representation in a vision–language–action policy and measure success on four real-world tasks. With TacWarp, the policy achieves <strong>68.75% mean success</strong>, 7.5 percentage points above I-JEPA, the strongest baseline overall. DINOv2 leads on bulb assembly.</p>
+      </div>
+      <div class="rollout-gallery"><figure><video controls playsinline muted loop preload="none" poster="media/gear.webp" src="media/gear.mp4" aria-label="Gear assembly rollout"></video><figcaption><b>Gear assembly</b><span>Seat a gear on its shaft.</span></figcaption></figure><figure><video controls playsinline muted loop preload="none" poster="media/screw.webp" src="media/screw.mp4" aria-label="Bottle-lid threading rollout"></video><figcaption><b>Bottle-lid threading</b><span>Steady the bottle while turning the lid.</span></figcaption></figure><figure><video controls playsinline muted loop preload="none" poster="media/bulb.webp" src="media/bulb.mp4" aria-label="Bulb assembly rollout"></video><figcaption><b>Bulb assembly</b><span>Align the bulb and turn it into its holder.</span></figcaption></figure></div>
+      <details><summary>Success rates for all four tasks</summary><p>20 real rollouts per task and condition. Each task contributes equally to the mean. Values are percentages.</p><div class="table-wrap" tabindex="0" role="region" aria-label="Real robot success rates"><table><caption class="sr">Real-robot success rate in percent</caption><thead><tr><th scope="col">Encoder</th><th scope="col">Card</th><th scope="col">Gear</th><th scope="col">Lid threading</th><th scope="col">Bulb</th><th scope="col">Mean</th></tr></thead><tbody>
+<tr><th scope="row">No touch</th><td>35</td><td>50</td><td>15</td><td>20</td><td>30.00</td></tr><tr><th scope="row">MAE</th><td>50</td><td>30</td><td>15</td><td>40</td><td>33.75</td></tr><tr><th scope="row">DINOv2</th><td>30</td><td>60</td><td>20</td><td><b>95</b></td><td>51.25</td></tr><tr><th scope="row">I-JEPA</th><td>55</td><td>75</td><td>25</td><td>90</td><td>61.25</td></tr><tr><th scope="row">V-JEPA</th><td>40</td><td>55</td><td>30</td><td>60</td><td>46.25</td></tr><tr class="ours"><th scope="row">TacWarp</th><td><b>70</b></td><td><b>85</b></td><td><b>40</b></td><td>80</td><td><b>68.75</b></td></tr></tbody></table></div></details>
+    </section>
+    <section id="efficiency" class="study">
+      <div>
+        <h3>Encoder efficiency</h3>
+        <p>The policy needs fresh features from all five fingertips at each control step. TacWarp encodes them together in <strong>6.09 ms</strong> on an RTX 4090. Its 0.99 million parameters make it the smallest encoder we tested.</p>
+      </div>
+      <div class="scoreboard"><table><caption class="sr">Encoder size, estimated pretraining time and measured inference latency</caption><thead><tr><th scope="col">Encoder</th><th scope="col">Parameters<small>millions</small></th><th scope="col">Pretraining<small>hours</small></th><th scope="col">Compute<small>PPU-hours</small></th><th scope="col">Inference<small>ms</small></th></tr></thead><tbody>
+<tr><th scope="row">MAE</th><td>86.25</td><td>5.72</td><td>45.75</td><td>9.49</td></tr>
+<tr><th scope="row">DINOv2</th><td>86.25</td><td>10.41</td><td>83.24</td><td>9.56</td></tr>
+<tr><th scope="row">I-JEPA</th><td>86.26</td><td>8.33</td><td>66.66</td><td>9.54</td></tr>
+<tr><th scope="row">V-JEPA</th><td>86.72</td><td>22.83</td><td>182.61</td><td>10.25</td></tr>
+<tr class="ours"><th scope="row">TacWarp</th><td><b>0.99</b></td><td><b>3.60</b></td><td><b>28.81</b></td><td><b>6.09</b></td></tr>
+</tbody></table>
+        <p class="reading">Pretraining times are estimates for eight PPUs. Inference measures the encoder alone, excluding preprocessing, data transfer and prediction heads.</p>
+      </div>
+    </section>
+    <section id="rotation" class="study">
+      <div class="study-intro">
+        <h3>Sim-to-real transfer</h3>
+        <p>We train a policy on features predicted from simulated contact geometry. On the real hand, the TacWarp encoder supplies those features from fingertip images. The policy weights stay fixed.</p>
+      </div>
+      <figure class="rollout"><div class="domain-labels"><span>Simulation</span><span>Hardware</span></div><video aria-label="Separate simulated and real cylinder rotation rollouts" src="media/cylinder-transfer.mp4" poster="media/cylinder-transfer.webp" width="1000" height="400" preload="metadata" controls muted playsinline loop></video><figcaption>These are separate rollouts. The hardware demonstration is qualitative.</figcaption></figure>
+      <p>In simulation, the policy sustains rotation for ten minutes in <strong>68.23% of episodes</strong> with TacWarp features, compared with 63.80% with joint history and force.</p>
+      <details class="example"><summary>How closely do the predicted features match?</summary>
+<figure class="alignment"><div class="press-pairs">
+<div class="press-domain"><h3>Recorded press</h3><div class="press-pair"><div><img loading="lazy" src="media/press-observation.webp" width="208" height="156" alt="Real optical fingertip with the square press near its right edge"><span>Fingertip image</span></div><div><img loading="lazy" src="media/press-encoded.webp" width="208" height="156" alt="Target feature map with a green response at the contact"><span>Encoder target</span></div></div></div>
+<div class="press-domain"><h3>Same pose in simulation</h3><div class="press-pair"><div><img loading="lazy" src="media/press-geometry.webp" width="208" height="156" alt="Square indenter footprint at the same position"><span>Contact geometry</span></div><div><img loading="lazy" src="media/press-predicted.webp" width="208" height="156" alt="Predicted feature map with a response in the same region"><span>Predicted features</span></div></div></div></div>
+<figcaption>A held-out square press. Both feature maps use the same three-component color projection.</figcaption></figure><p>Across 4,564 held-out pairs, spatial cosine similarity is <strong>0.951</strong>. After subtracting the average training feature grid from both grids to isolate variation across presses, similarity is <strong>0.680</strong>.</p></details>
+      <details><summary>In-hand rotation results in simulation</summary>
+        <p>Mean episode length in seconds. Success means sustained rotation for 600 seconds.</p>
+        <div class="table-wrap" role="region" tabindex="0" aria-label="In-hand rotation performance">
+          <table><thead><tr><th scope="col">Policy inputs</th><th scope="col">Cube</th><th scope="col">Cylinder</th><th scope="col">Sphere</th><th scope="col">Mean</th><th scope="col">Success</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Joint history</th><td>402.1</td><td>436.0</td><td>358.6</td><td>398.9</td><td>62.24%</td></tr>
+            <tr><th scope="row">Joint history + force</th><td>444.2</td><td>433.7</td><td>337.1</td><td>405.0</td><td>63.80%</td></tr>
+            <tr class="ours"><th scope="row">Joint history + TacWarp</th><td>475.5</td><td>464.8</td><td>378.5</td><td>439.6</td><td>68.23%</td></tr>
+          </tbody></table>
+        </div>
+      </details>
+    </section>
+  </section>
+<footer><a href="#top">TacWarp ↑</a><a href="#method">Back to method ↑</a></footer></main></body></html>
